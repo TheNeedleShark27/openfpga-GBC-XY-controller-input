@@ -1,0 +1,46 @@
+diff --git a/src/core/core_top.sv b/src/core/core_top.sv
+index df8eaca..e1c6ac5 100644
+--- a/src/core/core_top.sv
++++ b/src/core/core_top.sv
+@@ -1166,7 +1166,7 @@ sgb sgb (
+   .joy_p54            ( joy_p54                       ),
+   .joy_do             ( joy_do_sgb                    ),
+ 
+-  .sgb_en             ( sgb_en & isSGB_game & ~isGBC  ),
++  .sgb_en             ( isGBC ? (isSGB_game & isGBC_game) : (sgb_en & isSGB_game) ), // GBC build: SGB commands/multiplayer only, for Color games that also support SGB ("SGB + GBC" mode)
+   .tint               ( tint[1] & ~bw_en              ),
+   .isGBC_game         ( isGBC & isGBC_game            ),
+ 
+diff --git a/src/gb/sgb.v b/src/gb/sgb.v
+index b7aa802..6b48d39 100644
+--- a/src/gb/sgb.v
++++ b/src/gb/sgb.v
+@@ -92,6 +92,8 @@ reg pal0123_wr;
+ reg [8:0] sys_pal_no[4];
+ reg [5:0] attr_file_no;
+ reg [1:0] mask_en;
++// In Color mode, SGB only handles commands/joypads; never touch the picture
++wire sgb_vid_en = sgb_en & ~isGBC_game;
+ reg cancel_mask;
+ 
+ reg [2:0] attr_blk_ctrl;
+@@ -903,7 +905,7 @@ always @(posedge clk_sys) begin
+ 		lcd_on_r <= lcd_on;
+ 		lcd_vsync_r <= lcd_vsync;
+ 
+-		if (~sgb_en | ((~output_sgb_pal | tint | isGBC_game) & !mask_en_r) ) begin
++		if (~sgb_vid_en | ((~output_sgb_pal | tint | isGBC_game) & !mask_en_r) ) begin
+ 			sgb_lcd_data <= lcd_data_r;
+ 		end else if (mask_en_r == 2'd2) begin
+ 			sgb_lcd_data <= 0;
+@@ -916,8 +918,8 @@ always @(posedge clk_sys) begin
+ 		sgb_lcd_clkena <= lcd_clkena_r;
+ 		sgb_lcd_mode <= lcd_mode_r;
+ 		sgb_lcd_on <= lcd_on_r;
+-		sgb_lcd_freeze <= sgb_en && mask_en_r == 2'd1;
+-		sgb_pal_en <= sgb_en & ( (output_sgb_pal & ~tint & ~isGBC_game) || |mask_en_r);
++		sgb_lcd_freeze <= sgb_vid_en && mask_en_r == 2'd1;
++		sgb_pal_en <= sgb_vid_en & ( (output_sgb_pal & ~tint & ~isGBC_game) || |mask_en_r);
+ 		sgb_lcd_vsync <= lcd_vsync_r;
+ 	end
+ 
