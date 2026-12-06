@@ -1,0 +1,55 @@
+diff --git a/src/core/core_top.sv b/src/core/core_top.sv
+index e1c6ac5..0ee6f4c 100644
+--- a/src/core/core_top.sv
++++ b/src/core/core_top.sv
+@@ -1147,7 +1147,7 @@ wire [7:0] joystick_0 = {cont1_key_s[15], cont1_key_s[14], cont1_key_s[5], cont1
+ // (APF bits: 6=X, 7=Y, 8=L, 9=R). A real 2nd controller still works too.
+ wire [7:0] joystick_1_hw = {cont2_key_s[15], cont2_key_s[14], cont2_key_s[5], cont2_key_s[4], cont2_key_s[0], cont2_key_s[1], cont2_key_s[2], cont2_key_s[3]};
+ wire [7:0] joystick_1_xy = {2'b00, cont1_key_s[7], cont1_key_s[6], 2'b00, cont1_key_s[8], cont1_key_s[9]};
+-wire [7:0] joystick_1    = joystick_1_hw | joystick_1_xy;
++wire [7:0] joystick_1    = joystick_1_hw; // X/Y/L/R go in separately (joystick_1_extra) so they never leak into controller 1
+ wire [7:0] joystick_2 = {cont3_key_s[15], cont3_key_s[14], cont3_key_s[5], cont3_key_s[4], cont3_key_s[0], cont3_key_s[1], cont3_key_s[2], cont3_key_s[3]};
+ wire [7:0] joystick_3 = {cont4_key_s[15], cont4_key_s[14], cont4_key_s[5], cont4_key_s[4], cont4_key_s[0], cont4_key_s[1], cont4_key_s[2], cont4_key_s[3]};
+ 
+@@ -1161,6 +1161,7 @@ sgb sgb (
+ 
+   .joystick_0         ( joystick_0                    ),
+   .joystick_1         ( joystick_1                    ),
++  .joystick_1_extra   ( joystick_1_xy                 ),
+   .joystick_2         ( joystick_2                    ),
+   .joystick_3         ( joystick_3                    ),
+   .joy_p54            ( joy_p54                       ),
+diff --git a/src/gb/sgb.v b/src/gb/sgb.v
+index 6b48d39..999a6ad 100644
+--- a/src/gb/sgb.v
++++ b/src/gb/sgb.v
+@@ -23,6 +23,7 @@ module sgb (
+ 
+ 	input [7:0]  joystick_0,
+ 	input [7:0]  joystick_1,
++	input [7:0]  joystick_1_extra, // only seen when the game reads controller 2 in multiplayer mode
+ 	input [7:0]  joystick_2,
+ 	input [7:0]  joystick_3,
+ 
+@@ -175,7 +176,11 @@ always @(posedge clk_sys) begin
+ 
+ 			case (cmd)
+ 				CMD_MLT_REQ: begin
+-					if (byte_cnt == 5'd1) mlt_ctrl <= data[1:0];
++					if (byte_cnt == 5'd1) begin
++						// Color mode: once the game asks for 2+ controllers, ignore later
++						// requests to drop back to 1 (Super Awakening does this if its SGB check fails)
++						if (~(isGBC_game & mlt_ctrl[0] & ~data[0])) mlt_ctrl <= data[1:0];
++					end
+ 				end
+ 				CMD_CHR_TRN: begin
+ 					if (byte_cnt == 5'd1) begin
+@@ -386,7 +391,7 @@ wire [3:0] joy_data = joy_dir & joy_buttons;
+ wire [7:0] joystick =
+ 				(~sgb_en | ~mlt_ctrl[0]) ? (joystick_0 | joystick_1) :
+ 				(joypad_id == 2'd0) ? joystick_0 :
+-				(joypad_id == 2'd1) ? joystick_1 :
++				(joypad_id == 2'd1) ? (joystick_1 | joystick_1_extra) :
+ 				(joypad_id == 2'd2) ? joystick_2 :
+ 				                      joystick_3;
+ 
