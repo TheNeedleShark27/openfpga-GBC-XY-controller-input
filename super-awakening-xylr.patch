@@ -1,0 +1,26 @@
+diff --git a/src/core/core_top.sv b/src/core/core_top.sv
+index 7d9f803..df8eaca 100644
+--- a/src/core/core_top.sv
++++ b/src/core/core_top.sv
+@@ -1143,7 +1143,11 @@ wire [1:0] sgb_lcd_mode;
+ wire sgb_pal_en;
+ 
+ wire [7:0] joystick_0 = {cont1_key_s[15], cont1_key_s[14], cont1_key_s[5], cont1_key_s[4], cont1_key_s[0], cont1_key_s[1], cont1_key_s[2], cont1_key_s[3]};
+-wire [7:0] joystick_1 = {cont2_key_s[15], cont2_key_s[14], cont2_key_s[5], cont2_key_s[4], cont2_key_s[0], cont2_key_s[1], cont2_key_s[2], cont2_key_s[3]};
++// Super Awakening: route controller 1's X/Y/L/R to SGB joypad 2 as A/B/Left/Right
++// (APF bits: 6=X, 7=Y, 8=L, 9=R). A real 2nd controller still works too.
++wire [7:0] joystick_1_hw = {cont2_key_s[15], cont2_key_s[14], cont2_key_s[5], cont2_key_s[4], cont2_key_s[0], cont2_key_s[1], cont2_key_s[2], cont2_key_s[3]};
++wire [7:0] joystick_1_xy = {2'b00, cont1_key_s[7], cont1_key_s[6], 2'b00, cont1_key_s[8], cont1_key_s[9]};
++wire [7:0] joystick_1    = joystick_1_hw | joystick_1_xy;
+ wire [7:0] joystick_2 = {cont3_key_s[15], cont3_key_s[14], cont3_key_s[5], cont3_key_s[4], cont3_key_s[0], cont3_key_s[1], cont3_key_s[2], cont3_key_s[3]};
+ wire [7:0] joystick_3 = {cont4_key_s[15], cont4_key_s[14], cont4_key_s[5], cont4_key_s[4], cont4_key_s[0], cont4_key_s[1], cont4_key_s[2], cont4_key_s[3]};
+ 
+@@ -1277,7 +1281,7 @@ end
+ 
+ wire ce_cpu, ce_cpu2x;
+ wire cart_act     = cart_wr | cart_rd;
+-wire fastforward  = ff_en && cont1_key_s[9] && !ioctl_download;
++wire fastforward  = ff_en && cont1_key_s[11] && !ioctl_download; // moved off R (now used by Super Awakening) to R2 on a dock controller
+ wire ff_on;
+ wire sleep_savestate;
+ reg paused;
