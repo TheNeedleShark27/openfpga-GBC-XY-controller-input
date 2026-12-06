@@ -1,8 +1,8 @@
 name: Build GB + GBC cores (Super Awakening X/Y/L/R)
-
+ 
 on:
   workflow_dispatch:
-
+ 
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,22 +21,23 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
           sudo docker image prune --all --force
           df -h /
-
+ 
       - name: Checkout
         uses: actions/checkout@v4
-
+ 
       - name: Apply patches and select ${{ matrix.core }} build
         run: |
           git apply super-awakening-xylr.patch
           git apply super-awakening-gbc-color.patch
+          git apply super-awakening-fix-merged-controllers.patch
           sed -i 's/^`define isgbc [01]/`define isgbc ${{ matrix.isgbc }}/' src/core/core_top.sv
           grep -n '`define isgbc' src/core/core_top.sv
-
+ 
       - name: Compile with Quartus Lite
         run: |
           docker run --rm -v "$PWD/src:/build" -w /build raetro/quartus:21.1 \
             quartus_sh --flow compile ap_core.qpf
-
+ 
       - name: Reverse bitstream for the Pocket
         run: |
           python3 - <<'EOF'
@@ -44,9 +45,10 @@ jobs:
           open("${{ matrix.core }}.rbf_r", "wb").write(bytes(int(f"{b:08b}"[::-1], 2) for b in d))
           print("wrote ${{ matrix.core }}.rbf_r,", len(d), "bytes")
           EOF
-
+ 
       - name: Upload result
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.core }}-core-super-awakening
           path: ${{ matrix.core }}.rbf_r
+ 
