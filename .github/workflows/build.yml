@@ -1,4 +1,4 @@
-name: Build GB core (Super Awakening X/Y/L/R)
+name: Build GB + GBC cores (Super Awakening X/Y/L/R)
 
 on:
   workflow_dispatch:
@@ -7,6 +7,14 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - core: gb
+            isgbc: 0
+          - core: gbc
+            isgbc: 1
     steps:
       - name: Free disk space (Quartus image is large)
         run: |
@@ -17,12 +25,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Apply patch and select Game Boy (not Color) build
+      - name: Apply patches and select ${{ matrix.core }} build
         run: |
           git apply super-awakening-xylr.patch
-          sed -i 's/^`define isgbc 1/`define isgbc 0/' src/core/core_top.sv
+          git apply super-awakening-gbc-color.patch
+          sed -i 's/^`define isgbc [01]/`define isgbc ${{ matrix.isgbc }}/' src/core/core_top.sv
           grep -n '`define isgbc' src/core/core_top.sv
-          grep -n 'joystick_1_xy' src/core/core_top.sv
 
       - name: Compile with Quartus Lite
         run: |
@@ -33,12 +41,12 @@ jobs:
         run: |
           python3 - <<'EOF'
           d = open("src/output_files/ap_core.rbf", "rb").read()
-          open("gb.rbf_r", "wb").write(bytes(int(f"{b:08b}"[::-1], 2) for b in d))
-          print("wrote gb.rbf_r,", len(d), "bytes")
+          open("${{ matrix.core }}.rbf_r", "wb").write(bytes(int(f"{b:08b}"[::-1], 2) for b in d))
+          print("wrote ${{ matrix.core }}.rbf_r,", len(d), "bytes")
           EOF
 
       - name: Upload result
         uses: actions/upload-artifact@v4
         with:
-          name: gb-core-super-awakening
-          path: gb.rbf_r
+          name: ${{ matrix.core }}-core-super-awakening
+          path: ${{ matrix.core }}.rbf_r
